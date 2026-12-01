@@ -53,4 +53,5 @@
     "rust.el"
     "typst.el"
     "xml.el"
+    "yaml.el"
     )))
