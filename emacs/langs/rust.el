@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (use-package rust-ts-mode
   :ensure t
   :defer t

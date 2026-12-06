@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (use-package dockerfile-ts-mode
   :defer t
   :mode ("Dockerfile\\'")

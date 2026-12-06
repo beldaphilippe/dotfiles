@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (use-package js-ts-mode
   :defer t
   :hook

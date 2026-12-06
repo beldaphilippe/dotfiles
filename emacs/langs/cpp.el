@@ -1,4 +1,4 @@
-;; c++-ts-mode packaged with emacs
+;; c++-ts-mode packaged with emacs  -*- lexical-binding: t; -*-
 (use-package c++-ts-mode
   :defer t
   :hook (c++-ts-mode . eglot-ensure)

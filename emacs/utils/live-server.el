@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 
 ;; html live server ===
 

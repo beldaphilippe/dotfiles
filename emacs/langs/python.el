@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (use-package python-mode
   :defer t
   :bind ("<f5>" . (lambda () (interactive) (my/run 'bg "python" nil)))

@@ -1,4 +1,4 @@
-;; for GLSL, compile and run functions
+;; for GLSL, compile and run functions  -*- lexical-binding: t; -*-
 (use-package glsl-mode
   :ensure t
   :defer t

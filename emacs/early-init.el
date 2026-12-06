@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 (dolist (mode
          '(tool-bar-mode       ;; Remove toolbar
            scroll-bar-mode     ;; Remove scrollbars

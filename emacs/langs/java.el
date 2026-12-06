@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (add-to-list 'auto-mode-alist '("\\.java\\'" . java-ts-mode))
 (use-package java-ts-mode
   :ensure t

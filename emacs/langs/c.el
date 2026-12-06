@@ -1,4 +1,4 @@
-;; C configuration
+;; C configuration  -*- lexical-binding: t; -*-
 (with-eval-after-load 'cc-mode
   (define-key c-mode-map (kbd "<f5>") #'my/make-compile)
   (define-key c-mode-map (kbd "<f6>") #'my/make-run)

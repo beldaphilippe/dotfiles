@@ -1,4 +1,4 @@
-;; ;; package for markdown mode
+;; package for markdown mode  -*- lexical-binding: t; -*-
 (use-package markdown-mode
   :ensure t
   :defer t

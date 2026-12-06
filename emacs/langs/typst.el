@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (use-package typst-ts-mode
   :ensure t
   :defer t
