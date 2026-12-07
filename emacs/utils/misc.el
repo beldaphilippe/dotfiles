@@ -186,6 +186,14 @@ Keeps commas attached to the preceding field."
 (require 'cl-lib)
 (require 'seq)
 
+(use-package kirigami
+  :ensure t
+  :defer t
+  :init (kirigami-global-mode 1)
+  :bind (("C-<tab>" . kirigami-toggle-fold)
+         ("C-<iso-lefttab>" . my/tsf-toggle-level-at-point))
+  )
+
 (defun my/tsf--foldable-types ()
   "Node-type strings treesit-fold can fold in the current buffer (comments excluded)."
   (let (types)
@@ -264,8 +272,7 @@ Keeps commas attached to the preceding field."
   :ensure t
   :defer t
   :hook (prog-mode . global-treesit-fold-mode)
-  :bind (("C-<tab>" . treesit-fold-toggle)
-         ("C-<iso-lefttab>" . my/tsf-toggle-level-at-point)))
+  )
 
 (defun my/treesit-fold-toggle-all ()
   "If any fold exists, open everything; else close all."
