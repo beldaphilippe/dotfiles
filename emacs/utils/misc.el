@@ -183,36 +183,128 @@ Keeps commas attached to the preceding field."
               indent-tabs-mode nil)
 
 ;; folds ---
-(use-package hideshow
-    :hook (prog-mode . hs-minor-mode)
-    :config
-    (setq hs-hide-comments-when-hiding-all nil)
-    (setq hs-isearch-open t)
+(require 'cl-lib)
+(require 'seq)
 
-    (defun my/hs--block-bounds ()
-      "Return (BEG . END) of the block enclosing point, or the whole buffer."
-      (save-excursion
-        (if (hs-find-block-beginning)
-            (let ((beg (match-beginning 0)))
-              (goto-char beg)
-              (funcall hs-forward-sexp-func 1)
-              (cons beg (point)))
-            (cons (point-min) (point-max)))))
+(defun my/tsf--foldable-types ()
+  "Node-type strings treesit-fold can fold in the current buffer (comments excluded)."
+  (let (types)
+    (dolist (entry treesit-fold-range-alist)
+      (when (derived-mode-p (car entry))
+        (dolist (rule (cdr entry))
+          (let ((name (format "%s" (car rule))))
+            (unless (string-match-p "comment" name)
+              (push name types))))))
+    types))
 
-    (defun my/hs-toggle-level-at-point (level)
-      "If any fold exists in the current block, show them all; else hide LEVEL."
-      (interactive "p")
-      (pcase-let ((`(,beg . ,end) (my/hs--block-bounds)))
-        (if (seq-some (lambda (ov) (overlay-get ov 'hs))
-                      (overlays-in beg end))
-            (save-restriction
-              (narrow-to-region beg end)
-              (hs-show-all))
-            (hs-hide-level level))))
+(defun my/tsf--foldable-p (node types)
+  "Non-nil if NODE is a multi-line node whose type is in TYPES."
+  (and (member (treesit-node-type node) types)
+       (< (line-number-at-pos (treesit-node-start node))
+          (line-number-at-pos (treesit-node-end node)))))
 
-    :bind (:map hs-minor-mode-map
-                ("C-<tab>" . hs-toggle-hiding)
-                ("C-<iso-lefttab>" .   my/hs-toggle-level-at-point)))
+(defun my/tsf--context-node (types)
+  "Innermost foldable node containing point, or nil."
+  (let ((node (treesit-node-at (point)))
+        (pt (point))
+        found)
+    (while (and node (not found))
+      (if (and (my/tsf--foldable-p node types)
+               (<= (treesit-node-start node) pt)
+               (< pt (treesit-node-end node)))
+          (setq found node)
+        (setq node (treesit-node-parent node))))
+    found))
+
+(defun my/tsf--collect (root types level)
+  "Foldable descendants of ROOT exactly LEVEL foldable levels down."
+  (let (result)
+    (cl-labels ((walk (n depth)
+                  (dolist (c (treesit-node-children n t))
+                    (if (my/tsf--foldable-p c types)
+                        (if (= (1+ depth) level)
+                            (push c result)
+                          (walk c (1+ depth)))
+                      (walk c depth)))))
+      (walk root 0))
+    (nreverse result)))
+
+(defun my/tsf--fold-overlays (beg end)
+  "treesit-fold overlays between BEG and END."
+  (seq-filter (lambda (ov)
+                (let ((inv (overlay-get ov 'invisible)))
+                  (and (symbolp inv) inv
+                       (string-prefix-p "treesit-fold" (symbol-name inv)))))
+              (overlays-in beg end)))
+
+(defun my/tsf-hide-level (level)
+  "Fold all foldable nodes LEVEL levels below the enclosing fold."
+  (interactive "p")
+  (let* ((types (my/tsf--foldable-types))
+         (ctx (or (my/tsf--context-node types)
+                  (treesit-buffer-root-node))))
+    (save-excursion
+      (dolist (n (my/tsf--collect ctx types level))
+        (goto-char (treesit-node-start n))
+        (ignore-errors (treesit-fold-close))))))
+
+(defun my/tsf-toggle-level-at-point (level)
+  "If any fold exists in the enclosing block, open them; else hide LEVEL."
+  (interactive "p")
+  (let* ((types (my/tsf--foldable-types))
+         (ctx (or (my/tsf--context-node types)
+                  (treesit-buffer-root-node)))
+         (ovs (my/tsf--fold-overlays (treesit-node-start ctx)
+                                     (treesit-node-end ctx))))
+    (if ovs
+        (mapc #'delete-overlay ovs)
+      (my/tsf-hide-level level))))
+
+(use-package treesit-fold
+  :ensure t
+  :defer t
+  :hook (prog-mode . global-treesit-fold-mode)
+  :bind (("C-<tab>" . treesit-fold-toggle)
+         ("C-<iso-lefttab>" . my/tsf-toggle-level-at-point)))
+
+(defun my/treesit-fold-toggle-all ()
+  "If any fold exists, open everything; else close all."
+  (interactive)
+  (if (seq-some (lambda (ov) (eq (overlay-get ov 'invisible) 'treesit-fold))
+                (overlays-in (point-min) (point-max)))
+      (treesit-fold-open-all)
+    (treesit-fold-close-all)))
+
+;; (use-package hideshow
+;;     :hook (prog-mode . hs-minor-mode)
+;;     :config
+;;     (setq hs-hide-comments-when-hiding-all nil)
+;;     (setq hs-isearch-open t)
+
+;;     (defun my/hs--block-bounds ()
+;;       "Return (BEG . END) of the block enclosing point, or the whole buffer."
+;;       (save-excursion
+;;         (if (hs-find-block-beginning)
+;;             (let ((beg (match-beginning 0)))
+;;               (goto-char beg)
+;;               (funcall hs-forward-sexp-func 1)
+;;               (cons beg (point)))
+;;             (cons (point-min) (point-max)))))
+
+;;     (defun my/hs-toggle-level-at-point (level)
+;;       "If any fold exists in the current block, show them all; else hide LEVEL."
+;;       (interactive "p")
+;;       (pcase-let ((`(,beg . ,end) (my/hs--block-bounds)))
+;;         (if (seq-some (lambda (ov) (overlay-get ov 'hs))
+;;                       (overlays-in beg end))
+;;             (save-restriction
+;;               (narrow-to-region beg end)
+;;               (hs-show-all))
+;;             (hs-hide-level level))))
+
+;;     :bind (:map hs-minor-mode-map
+;;                 ("C-<tab>" . hs-toggle-hiding)
+;;                 ("C-<iso-lefttab>" .   my/hs-toggle-level-at-point)))
 
 (defun my-goto-definition (event)
   (interactive "e")
