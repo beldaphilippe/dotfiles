@@ -40,6 +40,7 @@
     "docker.el"
     "git.el"
     "glsl.el"
+    "html.el"
     "java.el"
     "js.el"
     ;; "latex.el"
