@@ -191,8 +191,24 @@ Keeps commas attached to the preceding field."
   :defer t
   :init (kirigami-global-mode 1)
   :bind (("C-<tab>" . kirigami-toggle-fold)
-         ("C-<iso-lefttab>" . my/tsf-toggle-level-at-point))
+         ("C-<iso-lefttab>" . my/toggle-level-at-point))
   )
+
+;; Backend selection: replaces `global-treesit-fold-mode'
+(use-package treesit-fold
+  :ensure t
+  :commands (treesit-fold-mode))
+
+(defun my/setup-folding ()
+  "Use `treesit-fold-mode' if it works in this buffer, else `hs-minor-mode'."
+  (when (require 'treesit-fold nil t)
+    ;; Turns itself back off if there's no parser or no fold rules
+    (treesit-fold-mode 1))
+  (unless (bound-and-true-p treesit-fold-mode)
+    ;; Some modes don't support hideshow
+    (ignore-errors (hs-minor-mode 1))))
+
+1(add-hook 'prog-mode-hook #'my/setup-folding)
 
 (defun my/tsf--foldable-types ()
   "Node-type strings treesit-fold can fold in the current buffer (comments excluded)."
@@ -268,12 +284,6 @@ Keeps commas attached to the preceding field."
         (mapc #'delete-overlay ovs)
       (my/tsf-hide-level level))))
 
-(use-package treesit-fold
-  :ensure t
-  :defer t
-  :hook (prog-mode . global-treesit-fold-mode)
-  )
-
 (defun my/treesit-fold-toggle-all ()
   "If any fold exists, open everything; else close all."
   (interactive)
@@ -281,6 +291,44 @@ Keeps commas attached to the preceding field."
                 (overlays-in (point-min) (point-max)))
       (treesit-fold-open-all)
     (treesit-fold-close-all)))
+
+;; Hideshow version of the level toggle
+(defun my/hs-block-bounds ()
+  "Return (BEG . END) of the enclosing hideshow block, or nil."
+  (save-excursion
+    (when (if (boundp 'hs-find-block-beginning-function) ; Emacs 31+
+              (funcall hs-find-block-beginning-function)
+            (hs-find-block-beginning))
+      (let ((beg (point)))
+        (funcall (if (boundp 'hs-forward-sexp-function)
+                     hs-forward-sexp-function
+                   hs-forward-sexp-func)
+                 1)
+        (cons beg (point))))))
+
+(defun my/hs-toggle-level-at-point (level)
+  "Open folds in the enclosing block if any exist; else hide LEVEL."
+  (let* ((bounds (my/hs-block-bounds))
+         (beg (if bounds (car bounds) (point-min)))
+         (end (if bounds (cdr bounds) (point-max)))
+         (ovs (seq-filter (lambda (ov) (overlay-get ov 'hs))
+                          (overlays-in beg end))))
+    (cond (ovs (mapc #'delete-overlay ovs))
+          ;; Top level, level 1: fold all top-level blocks, keep comments
+          ((and (not bounds) (= level 1))
+           (let ((hs-hide-comments-when-hiding-all nil))
+             (save-excursion (hs-hide-all))))
+          (t (save-excursion (hs-hide-level level))))))
+
+;; Dispatcher
+(defun my/toggle-level-at-point (level)
+  "Toggle folds LEVEL deep using whichever backend is active."
+  (interactive "p")
+  (cond ((bound-and-true-p treesit-fold-mode)
+         (my/tsf-toggle-level-at-point level))
+        ((bound-and-true-p hs-minor-mode)
+         (my/hs-toggle-level-at-point level))
+        (t (user-error "No folding backend in this buffer"))))
 
 ;; (use-package hideshow
 ;;     :hook (prog-mode . hs-minor-mode)
