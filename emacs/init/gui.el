@@ -39,6 +39,9 @@
 (when (eq system-type 'darwin)
   (setq my/font-height 140))
 
+(when (eq system-type 'android)
+  (setq my/font-height 160))
+
 (defun my/setup-fonts (frame)
   (with-selected-frame frame
     (when (display-graphic-p frame)

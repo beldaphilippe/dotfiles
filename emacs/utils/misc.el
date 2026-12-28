@@ -396,3 +396,8 @@ Keeps commas attached to the preceding field."
 (global-set-key (kbd "RET") 'newline-and-indent) ;; indent after newline
 (global-set-key (kbd "C-j") 'join-line)          ;; join line with previous one
 (global-set-key (kbd "C-$") 'window-swap-states) ;; join line with previous one
+
+(defvar my/android-notes-path "/content/storage/com.android.externalstorage.documents/primary:Documents%2Fnotes%2Forg_notes")
+(when (eq system-type 'android)
+  (global-set-key (kbd "<volume-up>") (lambda () (interactive) (find-file (concat  my/android-notes-path "/Notes.org"))))
+ )
