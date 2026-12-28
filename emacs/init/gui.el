@@ -45,19 +45,18 @@
 (defun my/setup-fonts (frame)
   (with-selected-frame frame
     (when (display-graphic-p frame)
-      (set-face-attribute 'default nil
-                          ;; :font "FiraCode Nerd Font Mono"
-                          :font "DejaVu Sans Code"
-                          :weight 'normal
-                          :height my/font-height)
-      (set-face-attribute 'fixed-pitch nil
-                          ;; :family "FiraCode Nerd Font Mono")
-                          :family "DejaVu Sans Code"
-                          :height 1.0)
-      (set-face-attribute 'variable-pitch nil
-                          :family "Open Sans"
-                          :height 1.05)
-      )))
+      ;; size first, so it applies even if a font is missing
+      (set-face-attribute 'default nil :height my/font-height)
+      (if (find-font (font-spec :family "DejaVu Sans Code"))
+          (progn
+            (set-face-attribute 'default nil
+                                :family "DejaVu Sans Code" :weight 'normal)
+            (set-face-attribute 'fixed-pitch nil
+                                :family "DejaVu Sans Code" :height 1.0))
+        (message "Font DejaVu Sans Code not found"))
+      (when (find-font (font-spec :family "Open Sans"))
+        (set-face-attribute 'variable-pitch nil
+                            :family "Open Sans" :height 1.05)))))
 
 (if (daemonp)
     (add-hook 'after-make-frame-functions #'my/setup-fonts)
