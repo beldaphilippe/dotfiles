@@ -1,83 +1,66 @@
 ;; -*- lexical-binding: t; -*-
+
+;;; Platform detection
+(defconst my/android-app-p (eq system-type 'android)
+  "Non-nil in the native Android port of Emacs.")
+
+(defconst my/termux-p
+  (and (not my/android-app-p) (getenv "TERMUX_VERSION") t)
+  "Non-nil in Emacs running inside Termux.")
+
+(defconst my/android-p (or my/android-app-p my/termux-p))
+
+;; Let the native app find Termux programs (needs the shared-user-ID builds)
+(when my/android-app-p
+  (let ((bin "/data/data/com.termux/files/usr/bin"))
+    (when (file-directory-p bin)
+      (add-to-list 'exec-path bin)
+      (setenv "PATH" (concat bin path-separator (getenv "PATH")))))
+
+  ;; Touch-friendly UI
+  (setq touch-screen-display-keyboard t)
+  (setq tool-bar-position 'bottom)
+  (tool-bar-mode 1)
+  (modifier-bar-mode 1))          ; on-screen Ctrl/Meta buttons
+
+;;; Inline images
+(defun my/org-show-images ()
+  "Display or refresh inline images, if this frame supports them."
+  (when (and (derived-mode-p 'org-mode) (display-images-p))
+    (if (fboundp 'org-link-preview-region)      ; Org 9.8+
+        (org-link-preview-region nil t)
+      (org-display-inline-images nil t))))
+
 (use-package org-modern
   :ensure t
-  :defer t
   :hook ((org-mode . org-modern-mode)
-         (org-modern-mode . org-toggle-inline-images)
+         (org-modern-mode . my/org-show-images)
          (org-modern-mode . visual-line-mode)
-
-         ;; to update images after code block execution
-         (org-babel-after-execute . org-display-inline-images))
-
-  :config
+         ;; update images after code block execution
+         (org-babel-after-execute . my/org-show-images))
+  :init
   (setq org-pretty-entities t)
   (setq org-hide-emphasis-markers t)
-  (setq org-confirm-babel-evaluate nil) ; do not ask confirmation when executing code block
+  (setq org-confirm-babel-evaluate nil) ; no confirmation before running code
+  (when my/android-p
+    (setq org-image-max-width 'window)) ; keep images on screen
 
-  (org-babel-do-load-languages
-   'org-babel-load-languages
-   '((mermaid . t)
-     (emacs-lisp . t)
-     )
-   )
-
-
-  ;; ;; Resize Org headings
-  ;; (dolist (face '((org-level-1 . 1.35)
-  ;;                 (org-level-2 . 1.3)
-  ;;                 (org-level-3 . 1.2)
-  ;;                 (org-level-4 . 1.1)
-  ;;                 (org-level-5 . 1.1)
-  ;;                 (org-level-6 . 1.1)
-  ;;                 (org-level-7 . 1.1)
-  ;;                 (org-level-8 . 1.1)))
-  ;;   )
-  ;; ;; (set-face-attribute (car face) nil :font "Open Sans" :weight 'bold :height (cdr face)))
-
-  ;; ;; Make the document title a bit bigger
-  ;; ;; (set-face-attribute 'org-document-title nil :font "Open Sans" :weight
-  ;; ;; 'bold :height 1.8)
-
-  ;; (require 'org-indent)
-  ;; (set-face-attribute 'org-indent nil :inherit '(org-hide fixed-pitch))
-
-
-  ;; (set-face-attribute 'org-block nil            :foreground 'unspecified :inherit
-  ;;                     'fixed-pitch :height 0.85)
-  ;; (set-face-attribute 'org-code nil             :inherit '(shadow fixed-pitch) :height 0.85)
-  ;; (set-face-attribute 'org-indent nil           :inherit '(org-hide fixed-pitch) :height 0.85)
-  ;; (set-face-attribute 'org-verbatim nil         :inherit '(shadow fixed-pitch) :height 0.85)
-  ;; (set-face-attribute 'org-special-keyword nil  :inherit '(font-lock-comment-face
-  ;;                                                          fixed-pitch))
-  ;; (set-face-attribute 'org-meta-line nil        :inherit '(font-lock-comment-face fixed-pitch))
-  ;; (set-face-attribute 'org-checkbox nil         :inherit 'fixed-pitch)
-
-  ;; (add-hook 'org-mode-hook 'variable-pitch-mode)
-
-  ;; (plist-put org-format-latex-options :scale 2)
-
-  ;; (setq org-adapt-indentation t
-  ;;       org-hide-leading-stars t
-  ;;       org-hide-emphasis-markers t
-  ;;       org-pretty-entities t
-  ;;       org-ellipsis "  ·")
-
-  ;; (setq org-src-fontify-natively t
-  ;;       org-src-tab-acts-natively t
-  ;;       org-edit-src-content-indentation 0)
-
-  ;; (add-hook 'org-mode-hook 'visual-line-mode)
-  ;; (add-hook 'org-mode-hook 'olivetti-mode)
-  ;; (add-hook 'org-mode-hook 'org-indent-mode)
   )
 
 (use-package olivetti
   :ensure t
   :hook (org-mode . olivetti-mode))
 
-;; mermaid
+;;; Mermaid (desktop only)
 (use-package ob-mermaid
+  :if (not my/android-p)
   :ensure t
+  :after org
   :config
-  ;; (setq ob-mermaid-cli-path "/usr/bin/env mmdc"))
   (setq ob-mermaid-cli-path "mmdc"))
+
+(with-eval-after-load 'org
+  (org-babel-do-load-languages
+   'org-babel-load-languages
+   `((emacs-lisp . t)
+     ,@(unless my/android-p '((mermaid . t))))))

@@ -375,7 +375,8 @@ Keeps commas attached to the preceding field."
 
 ;; key bindings ---
 
-(global-set-key (kbd "M-i") 'indent-relative)           ;;  indent-relative
+(global-set-key (kbd "M-i") 'indent-relative)           ;; indent-relative
+(global-set-key (kbd "M-g i") 'consult-imenu)           ;; imenu
 (global-set-key (kbd "C-x b") 'consult-buffer)          ;; replace string
 (global-set-key (kbd "C-x C-b") 'consult-buffer)        ;; avoid fat fingers
 (global-set-key (kbd "C-ù") 'goto-matching-parenthesis) ;; go to matching parenthesis
